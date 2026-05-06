@@ -21,8 +21,13 @@ def load_and_preprocess(filepath):
         pandas DataFrame with at least columns: 'text', plus any
         preprocessing columns you add (e.g., cleaned text).
     """
-    # TODO: Load the CSV, handle missing values, ensure text column is clean
-    pass
+    #  Load the CSV, handle missing values, ensure text column is clean
+    df =pd.read_csv(filepath).copy()
+    df = df.dropna(subset=['text'])
+    df = df[ df["language"] == "en" ]
+    
+    return df
+    
 
 
 def run_ner(texts):
@@ -35,9 +40,19 @@ def run_ner(texts):
         pandas DataFrame with columns: 'text_index', 'entity_text',
         'entity_label'. Each row is one extracted entity.
     """
-    # TODO: Load a spaCy model, process each text, extract entities,
+    #  Load a spaCy model, process each text, extract entities,
     #       and collect into a DataFrame
-    pass
+    nlp= spacy.load("en_core_web_sm")
+    entities=[]
+    for doc, text_index in nlp.pipe(((t, i) for i, t in enumerate(texts)), as_tuples=True):
+        for ent in doc.ents:
+            entities.append({
+                'text_index': text_index,
+                'entity_text': ent.text,
+                'entity_label': ent.label_ 
+            })
+            
+    return pd.DataFrame(entities)
 
 
 def compute_embeddings(texts, tokenizer, model):
@@ -55,9 +70,24 @@ def compute_embeddings(texts, tokenizer, model):
         numpy array of shape (n_texts, 768).
     """
     import torch
-    # TODO: Iterate over texts, tokenize with padding/truncation,
+    #  Iterate over texts, tokenize with padding/truncation,
     #       run model forward pass (with torch.no_grad()), mean-pool hidden states
-    pass
+    
+    embeddings=[]
+    for text in texts:
+        inputs = tokenizer(text, padding=True, truncation=True,return_tensors="pt")
+        
+        with torch.no_grad():
+            outputs = model(**inputs)
+        
+        emb = torch.mean(outputs.last_hidden_state, dim=1)
+        
+        embeddings.append(emb.squeeze().cpu().numpy())
+        
+    return np.array(embeddings)
+        
+        
+    
 
 
 def semantic_search(query, corpus_embeddings, corpus_texts, top_k=5):
